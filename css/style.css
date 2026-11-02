@@ -7,6 +7,7 @@
 }
 
 :root {
+  color-scheme: light;
   --sans: "DM Sans", sans-serif;
   --serif: "Fraunces", serif;
 
@@ -39,32 +40,6 @@
   --transition: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #11151c;
-    --surface: #1a1f28;
-    --sunk: #232a35;
-    --text: #edf0f5;
-    --body: #bec6d2;
-    --muted: #808a99;
-    --line: #2a3240;
-
-    --blue: #8db0e8;
-    --blue-soft: rgba(141, 176, 232, 0.13);
-
-    --ok: #7cc49a;
-    --ok-soft: rgba(124, 196, 154, 0.13);
-    --sun: #e2bb67;
-    --sun-soft: rgba(226, 187, 103, 0.12);
-    --clay: #ec916f;
-    --clay-soft: rgba(236, 145, 111, 0.13);
-
-    --series-1: #5b8bd6;
-    --series-2: #c98236;
-
-    --shadow: none;
-  }
-}
 
 html {
   -webkit-text-size-adjust: 100%;
