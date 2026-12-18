@@ -85,16 +85,26 @@ async function shareText(title, text) {
 const readings = () => store.get("readings", []);
 const todaysReading = () => readings().find((r) => dayKey(r.at) === todayKey());
 
-function saveReading({ sys, dia, hr }) {
+// date/time are only set when logging a reading taken on an earlier day.
+// Returns the saved reading, or an error message.
+function saveReading({ sys, dia, hr, date, time }) {
+  let at = new Date();
+  if (date && date !== todayKey()) at = new Date(`${date}T${time || "12:00"}`);
+  else if (time) at = new Date(`${todayKey()}T${time}`);
+
   const reading = {
     sys: Number(sys) || null,
     dia: Number(dia) || null,
     hr: Number(hr) || null,
-    at: new Date().toISOString(),
+    at: at.toISOString(),
   };
-  if (!(reading.sys && reading.dia) && !reading.hr) return false;
-  store.set("readings", [reading, ...readings()].slice(0, 500));
-  return true;
+  if (!(reading.sys && reading.dia) && !reading.hr) return "Enter both BP numbers, or your heart rate";
+  if (isNaN(at) || at > new Date()) return "That date and time hasn't happened yet";
+
+  // Kept newest first, so a backdated reading slots into the right place
+  const all = [reading, ...readings()].sort((a, b) => new Date(b.at) - new Date(a.at));
+  store.set("readings", all.slice(0, 500));
+  return reading;
 }
 
 function removeReading(at) {
@@ -226,13 +236,25 @@ function habitsCard() {
 // ======= VIEWS =========== //
 let editingReading = false;
 
-function readingForm(button) {
+// allowPast adds a fold-out date and time for readings taken on an earlier day
+function readingForm(button, { allowPast = false } = {}) {
   return `
     <form class="reading-form">
       <label>Systolic<input name="sys" type="number" inputmode="numeric" placeholder="128" min="60" max="260" /></label>
       <label>Diastolic<input name="dia" type="number" inputmode="numeric" placeholder="84" min="30" max="180" /></label>
       <label>Heart rate<input name="hr" type="number" inputmode="numeric" placeholder="72" min="30" max="220" /></label>
       <button class="btn" type="submit">${button}</button>
+      ${
+        allowPast
+          ? `<details class="past">
+               <summary>Logging a reading from an earlier day?</summary>
+               <div class="past-fields">
+                 <label>Date<input name="date" type="date" max="${todayKey()}" /></label>
+                 <label>Time (optional)<input name="time" type="time" /></label>
+               </div>
+             </details>`
+          : ""
+      }
     </form>`;
 }
 
@@ -635,9 +657,20 @@ function viewChart() {
     </section>`;
 }
 
+let historyPage = 0; // 0 = last 7 days, 1 = the 7 before that…
+
 function viewReadings() {
   const history = readings();
   const today = todaysReading();
+
+  // History shows one 7-day window at a time
+  const days = weekDays(historyPage);
+  const start = days[0];
+  const end = addDays(days[6], 1);
+  const page = history.filter((r) => new Date(r.at) >= start && new Date(r.at) < end);
+  const hasOlder = history.some((r) => new Date(r.at) < start);
+  const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const pageLabel = historyPage === 0 ? "Last 7 days" : `${fmt(days[0])} – ${fmt(days[6])}`;
   const when = (at) =>
     new Date(at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -649,7 +682,7 @@ function viewReadings() {
     <div class="card reading-card">
       <h2>${today ? "Add another reading" : "Log today's reading"}</h2>
       <p class="small">Sit for 5 minutes first, feet flat, arm resting at heart level.</p>
-      ${readingForm("Save")}
+      ${readingForm("Save", { allowPast: true })}
     </div>
 
     ${viewChart()}
@@ -664,9 +697,14 @@ function viewReadings() {
                  <button class="btn ghost small-btn" data-action="csv">Download CSV</button>
                </div>
              </div>
+             <div class="pager">
+               <button data-action="history" data-step="1" aria-label="Older readings" ${hasOlder ? "" : "disabled"}>‹ Older</button>
+               <span>${pageLabel}</span>
+               <button data-action="history" data-step="-1" aria-label="Newer readings" ${historyPage === 0 ? "disabled" : ""}>Newer ›</button>
+             </div>
+             ${page.length ? "" : `<p class="chart-empty">No readings in these 7 days.</p>`}
              <div class="list">
-               ${history
-                 .slice(0, 20)
+               ${page
                  .map((r) => {
                    const a = assess(r);
                    return `
@@ -972,6 +1010,7 @@ function render() {
 // Page changes animate in; re-renders from clicks on the same page don't
 function navigate() {
   editingReading = false;
+  historyPage = 0;
   if (!cookEl.hidden) closeCook();
   app.style.animation = "none";
   app.offsetHeight;
@@ -1019,6 +1058,10 @@ app.addEventListener("click", (e) => {
       "share-list": () => shareGroceries(id),
       habit: () => setHabit(id, !habitsFor(todayKey())[id]),
       water: () => setHabit("water", Math.max(0, Math.min(20, (habitsFor(todayKey()).water || 0) + Number(action.dataset.step)))),
+      history: () => {
+        historyPage = Math.max(0, historyPage + Number(action.dataset.step));
+        render();
+      },
       week: () => {
         chartWeek = Math.max(0, chartWeek + Number(action.dataset.step));
         render();
@@ -1046,10 +1089,16 @@ app.addEventListener("click", (e) => {
 app.addEventListener("submit", (e) => {
   if (!e.target.classList.contains("reading-form")) return;
   e.preventDefault();
-  if (!saveReading(Object.fromEntries(new FormData(e.target)))) return toast("Enter both BP numbers, or your heart rate");
+  const saved = saveReading(Object.fromEntries(new FormData(e.target)));
+  if (typeof saved === "string") return toast(saved);
   editingReading = false;
+
+  // Jump the history to the 7 days that hold a backdated reading
+  const at = new Date(saved.at);
+  const daysAgo = Math.round((new Date(todayKey()) - new Date(dayKey(at))) / 86400000);
+  historyPage = Math.floor(daysAgo / 7);
   render();
-  toast("Reading saved");
+  toast(daysAgo ? `Reading saved for ${at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : "Reading saved");
 });
 
 cookEl.addEventListener("click", (e) => {

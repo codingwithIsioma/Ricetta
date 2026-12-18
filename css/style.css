@@ -1287,6 +1287,60 @@ button.row {
   padding: 8px 0 4px;
 }
 
+/* ======= PAST READINGS & HISTORY PAGER =========== */
+.past {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+.past summary {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--blue);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.past-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pager span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pager button {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  transition: opacity var(--transition), background var(--transition);
+}
+
+.pager button:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 /* ======= READINGS & TIPS =========== */
 .dot {
   width: 10px;
