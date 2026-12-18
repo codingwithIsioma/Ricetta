@@ -327,17 +327,25 @@ h2 {
   box-shadow: var(--shadow);
 }
 
+/* Centred with margins rather than a transform, so the slide-in animation
+   can't knock it sideways and long messages don't wrap at half the screen */
 .toast {
   position: fixed;
-  left: 50%;
+  left: 16px;
+  right: 16px;
   bottom: 32px;
-  transform: translateX(-50%);
   z-index: 60;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
   background: var(--text);
   color: var(--bg);
   font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
   padding: 10px 18px;
   border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(27, 34, 48, 0.18);
   animation: rise 0.3s ease;
 }
 
@@ -353,7 +361,7 @@ h2 {
 
 .reading-form {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   gap: 10px;
   align-items: end;
 }
@@ -368,7 +376,13 @@ label {
 }
 
 input {
+  display: block;
   width: 100%;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
   font: inherit;
   font-size: 17px;
   color: var(--text);
@@ -378,6 +392,23 @@ input {
   padding: 11px 14px;
   outline: none;
   transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+/* iPhone draws date and time boxes with its own sizing and centred text */
+input[type="date"],
+input[type="time"] {
+  text-align: left;
+  font-size: 16px;
+  padding-right: 10px;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+input::-webkit-datetime-edit {
+  padding: 0;
 }
 
 input:focus {
@@ -1303,7 +1334,8 @@ button.row {
 
 .past-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
   gap: 10px;
   margin-top: 12px;
 }
@@ -1531,7 +1563,7 @@ button.row {
   }
 
   .reading-form {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .reading-form .btn {
